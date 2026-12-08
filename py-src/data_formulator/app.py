@@ -35,7 +35,9 @@ from data_formulator.agents.agent_data_load import DataLoadAgent
 from data_formulator.agents.agent_data_clean import DataCleanAgent
 from data_formulator.agents.agent_code_explanation import CodeExplanationAgent
 
-from data_formulator.agents.client_utils import get_client
+import openai
+
+from data_formulator.agents.client_utils import get_client, ensure_model_endpoint_allowed, ModelEndpointNotAllowed
 
 from dotenv import load_dotenv
 
@@ -52,6 +54,21 @@ import os
 
 app = Flask(__name__, static_url_path='', static_folder=os.path.join(APP_ROOT, "dist"))
 CORS(app)
+
+
+def get_model_client(endpoint, key):
+    ensure_model_endpoint_allowed(endpoint)
+    return get_client(endpoint, key)
+
+
+@app.errorhandler(ModelEndpointNotAllowed)
+def model_endpoint_not_allowed(e):
+    return flask.jsonify({"status": "error", "message": str(e)}), 400
+
+
+@app.errorhandler(openai.APIConnectionError)
+def model_unavailable(e):
+    return flask.jsonify({"status": "error", "message": str(e)}), 503
 
 @app.route('/vega-datasets')
 def get_example_dataset_list():
@@ -125,7 +142,7 @@ def check_available_models():
     if os.getenv("ENDPOINT") is None:
         return json.dumps(results)
 
-    client = get_client(os.getenv("ENDPOINT"), "")
+    client = get_client("default", "")
     models = [model.strip() for model in os.getenv("MODELS").split(',')]
 
     for model in models:
@@ -163,7 +180,7 @@ def test_model():
 
         print(content)
 
-        client = get_client(endpoint, key)
+        client = get_model_client(endpoint, key)
         model = html.escape(content['model'].strip())
 
         try:
@@ -269,7 +286,7 @@ def process_data_on_load_request():
         content = request.get_json()
         token = content["token"]
 
-        client = get_client(content['model']['endpoint'], content['model']['key'])
+        client = get_model_client(content['model']['endpoint'], content['model']['key'])
         model = content['model']['model']
         app.logger.info(f" model: {content['model']}")
         
@@ -294,7 +311,7 @@ def derive_concept_request():
         content = request.get_json()
         token = content["token"]
 
-        client = get_client(content['model']['endpoint'], content['model']['key'])
+        client = get_model_client(content['model']['endpoint'], content['model']['key'])
         model = content['model']['model']
         app.logger.info(f" model: {content['model']}")
         
@@ -323,7 +340,7 @@ def clean_data_request():
         content = request.get_json()
         token = content["token"]
 
-        client = get_client(content['model']['endpoint'], content['model']['key'])
+        client = get_model_client(content['model']['endpoint'], content['model']['key'])
         model = content['model']['model']
 
         app.logger.info(f" model: {content['model']}")
@@ -350,7 +367,7 @@ def sort_data_request():
         content = request.get_json()
         token = content["token"]
 
-        client = get_client(content['model']['endpoint'], content['model']['key'])
+        client = get_model_client(content['model']['endpoint'], content['model']['key'])
         model = content['model']['model']
         app.logger.info(f" model: {content['model']}")
 
@@ -375,7 +392,7 @@ def derive_data():
         content = request.get_json()        
         token = content["token"]
 
-        client = get_client(content['model']['endpoint'], content['model']['key'])
+        client = get_model_client(content['model']['endpoint'], content['model']['key'])
         model = content['model']['model']
         app.logger.info(f" model: {content['model']}")
 
@@ -429,7 +446,7 @@ def refine_data():
         content = request.get_json()        
         token = content["token"]
 
-        client = get_client(content['model']['endpoint'], content['model']['key'])
+        client = get_model_client(content['model']['endpoint'], content['model']['key'])
         model = content['model']['model']
         app.logger.info(f" model: {content['model']}")
 
@@ -469,7 +486,7 @@ def request_code_expl():
         content = request.get_json()        
         token = content["token"]
 
-        client = get_client(content['model']['endpoint'], content['model']['key'])
+        client = get_model_client(content['model']['endpoint'], content['model']['key'])
         model = content['model']['model']
         app.logger.info(f" model: {content['model']}")
 
